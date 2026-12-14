@@ -101,6 +101,16 @@ class ConvertFileTest(MdToHtmlTestCase):
         self.assertIn(SAMPLE_BODY, self.read("sample.html"))
 
 
+class ByteOrderMarkTest(MdToHtmlTestCase):
+    def test_converts_heading_at_start_of_file_saved_with_bom(self):
+        # Windows のメモ帳などは、UTF-8 のファイルの先頭に目に見えない印（BOM）を付けて保存する
+        (self.workdir / "bom.md").write_bytes(b"\xef\xbb\xbf" + "# 見出し\n".encode("utf-8"))
+
+        self.run_ok("bom.md", "bom.html")
+
+        self.assertIn("<h1>見出し</h1>", self.read("bom.html"))
+
+
 class PageTest(MdToHtmlTestCase):
     def test_wraps_converted_body_in_complete_html_page(self):
         html = self.convert(SAMPLE_MD)
@@ -269,6 +279,32 @@ class ValidationTest(MdToHtmlTestCase):
         self.run_error("sample.md", "./sample.md")
 
         self.assertEqual(self.read("sample.md"), SAMPLE_MD)
+
+    def test_refuses_output_that_is_same_file_under_another_name(self):
+        # ハードリンクは、名前が違っても中身は入力と同じ 1 つのファイル
+        self.write("sample.md", SAMPLE_MD)
+        os.link(self.workdir / "sample.md", self.workdir / "linked.md")
+
+        self.run_error("sample.md", "linked.md")
+
+        self.assertEqual(self.read("sample.md"), SAMPLE_MD)
+
+    def test_refuses_output_that_differs_only_in_letter_case(self):
+        self.write("sample.md", SAMPLE_MD)
+        if not self.exists("SAMPLE.MD"):
+            self.skipTest("大文字と小文字を区別するファイルシステムでは別のファイルになる")
+
+        self.run_error("sample.md", "SAMPLE.MD")
+
+        self.assertEqual(self.read("sample.md"), SAMPLE_MD)
+
+    def test_reports_folder_given_as_output_file(self):
+        self.write("sample.md", SAMPLE_MD)
+        (self.workdir / "folder").mkdir()
+
+        stderr = self.run_error("sample.md", "folder")
+
+        self.assertIn("folder", stderr)
 
 
 if __name__ == "__main__":

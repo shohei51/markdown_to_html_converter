@@ -71,7 +71,9 @@ def build_page(title, body):
 
 def convert_file(input_path, output_path):
     try:
-        text = input_path.read_text(encoding="utf-8")
+        # utf-8-sig は、Windows のメモ帳などがファイルの先頭に付ける BOM を読み飛ばす。
+        # ただの utf-8 で読むと BOM が本文に残り、1 行目の見出しが見出しとして認識されない
+        text = input_path.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:
         raise ConvertError(f"UTF-8 のテキストファイルとして読めません: {input_path}") from None
 
@@ -100,8 +102,10 @@ def main(argv):
     try:
         if input_path.is_dir():
             convert_folder(input_path, output_path)
-        elif input_path.resolve() == output_path.resolve():
-            # 同じファイルに書き出すと、元の Markdown が HTML で上書きされて失われる
+        elif output_path.exists() and output_path.samefile(input_path):
+            # 同じファイルに書き出すと、元の Markdown が HTML で上書きされて失われる。
+            # パスの綴りでは比べない。sample.md と SAMPLE.MD（大文字小文字を区別しない
+            # macOS や Windows）のように、綴りが違っても同じファイルを指すことがあるため
             raise ConvertError(f"入力と出力に同じファイルは指定できません: {input_path}")
         else:
             convert_file(input_path, output_path)
