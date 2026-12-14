@@ -5,8 +5,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-MD_TO_HTML_PY = Path(__file__).parent / "md_to_html.py"
-
 SAMPLE_MD = """\
 # はじめに
 
@@ -27,6 +25,8 @@ SAMPLE_BODY = """\
 
 
 class MdToHtmlTestCase(unittest.TestCase):
+    SCRIPT = Path(__file__).parent / "md_to_html.py"
+
     def setUp(self):
         # 相対パスで読み書きするので、テストごとに空のフォルダで動かす
         workdir = tempfile.TemporaryDirectory()
@@ -44,7 +44,7 @@ class MdToHtmlTestCase(unittest.TestCase):
     def run_command(self, *args):
         # sys.executable で動かすので、markdown を入れた仮想環境の Python がそのまま使われる
         return subprocess.run(
-            [sys.executable, str(MD_TO_HTML_PY), *args],
+            [sys.executable, str(self.SCRIPT), *args],
             capture_output=True,
             encoding="utf-8",
             env={**os.environ, "PYTHONUTF8": "1"},
@@ -55,7 +55,7 @@ class MdToHtmlTestCase(unittest.TestCase):
     def run_ok(self, *args):
         result = self.run_command(*args)
         if result.returncode != 0:
-            raise AssertionError(f"md_to_html.py が異常終了しました:\n{result.stderr}")
+            raise AssertionError(f"{self.SCRIPT.name} が異常終了しました:\n{result.stderr}")
         return result
 
     def run_error(self, *args):
